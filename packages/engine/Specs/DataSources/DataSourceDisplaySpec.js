@@ -1,14 +1,16 @@
 import {
   ApproximateTerrainHeights,
   BoundingSphere,
+  Cartesian2,
   Cartesian3,
+  Color,
+  Entity,
+  GroundPolylinePrimitive,
+  GroundPrimitive,
   Iso8601,
   BoundingSphereState,
   DataSourceCollection,
   DataSourceDisplay,
-  Entity,
-  GroundPolylinePrimitive,
-  GroundPrimitive,
   defined,
   BillboardVisualizer,
   GeometryVisualizer,
@@ -18,6 +20,7 @@ import {
   PointVisualizer,
   PathVisualizer,
   PolylineVisualizer,
+  Pass,
 } from "../../index.js";
 
 import createScene from "../../../../Specs/createScene.js";
@@ -731,6 +734,135 @@ describe(
       expect(callback3.length)
         .withContext("length after unregister")
         .toEqual(8);
+    });
+
+    describe("entity primitives route through standard render paths", function () {
+      function getCommandsInFrustumCommandsList(pass) {
+        const commands = [];
+        const frustumCommandsList = scene.frustumCommandsList;
+        for (let i = 0; i < frustumCommandsList.length; ++i) {
+          const frustumCommands = frustumCommandsList[i];
+          const count = frustumCommands.indices[pass];
+          for (let j = 0; j < count; ++j) {
+            commands.push(frustumCommands.commands[pass][j]);
+          }
+        }
+        return commands;
+      }
+
+      function getAllStandardRenderCommands() {
+        return [].concat(
+          getCommandsInFrustumCommandsList(Pass.OPAQUE),
+          getCommandsInFrustumCommandsList(Pass.TRANSLUCENT),
+        );
+      }
+
+      it("entity-generated primitives use standard passes and enter frustumCommandsList", function () {
+        display = new DataSourceDisplay({
+          scene: scene,
+          dataSourceCollection: dataSourceCollection,
+        });
+
+        display.defaultDataSource.entities.add({
+          position: new Cartesian3(0.0, 0.0, -50.0),
+          point: {
+            color: Color.RED,
+            pixelSize: 10,
+          },
+        });
+
+        display.update(Iso8601.MINIMUM_VALUE);
+        scene.renderForSpecs();
+
+        expect(scene._computeCommandList.length).toEqual(0);
+        expect(scene._overlayCommandList.length).toEqual(0);
+
+        const standardCommands = getAllStandardRenderCommands();
+        expect(standardCommands.length).toBeGreaterThan(0);
+
+        for (const cmd of standardCommands) {
+          expect(cmd.pass).not.toEqual(Pass.COMPUTE);
+          expect(cmd.pass).not.toEqual(Pass.OVERLAY);
+        }
+      });
+
+      it("entity-generated primitives are subject to frustum culling", function () {
+        display = new DataSourceDisplay({
+          scene: scene,
+          dataSourceCollection: dataSourceCollection,
+        });
+
+        const visibleEntity = display.defaultDataSource.entities.add({
+          position: new Cartesian3(0.0, 0.0, -50.0),
+          point: {
+            color: Color.RED,
+            pixelSize: 10,
+          },
+        });
+
+        display.defaultDataSource.entities.add({
+          position: new Cartesian3(1e9, 1e9, 1e9),
+          point: {
+            color: Color.BLUE,
+            pixelSize: 10,
+          },
+        });
+
+        display.update(Iso8601.MINIMUM_VALUE);
+        scene.renderForSpecs();
+
+        const beforeCount = getAllStandardRenderCommands().length;
+
+        visibleEntity.show = false;
+        display.update(Iso8601.MINIMUM_VALUE);
+        scene.renderForSpecs();
+
+        const afterCount = getAllStandardRenderCommands().length;
+
+        expect(afterCount).toBeLessThan(beforeCount);
+      });
+
+      it("entity primitives can be picked when debug flags are enabled", function () {
+        display = new DataSourceDisplay({
+          scene: scene,
+          dataSourceCollection: dataSourceCollection,
+        });
+
+        const entity = display.defaultDataSource.entities.add({
+          position: new Cartesian3(0.0, 0.0, -50.0),
+          point: {
+            color: Color.RED,
+            pixelSize: 20,
+          },
+        });
+
+        display.update(Iso8601.MINIMUM_VALUE);
+        scene.renderForSpecs();
+
+        const centerX = scene.canvas.clientWidth / 2;
+        const centerY = scene.canvas.clientHeight / 2;
+        const result = scene.pick(new Cartesian2(centerX, centerY));
+
+        expect(result).toBeDefined();
+        if (defined(result)) {
+          expect(result.id).toBe(entity);
+        }
+
+        scene.debugShowCommands = true;
+        scene.debugShowFrustums = true;
+        display.update(Iso8601.MINIMUM_VALUE);
+        scene.renderForSpecs();
+
+        const resultWithDebug = scene.pick(new Cartesian2(centerX, centerY));
+
+        expect(resultWithDebug).toBeDefined();
+        if (defined(resultWithDebug)) {
+          expect(resultWithDebug.id).toBe(entity);
+        }
+
+        scene.debugShowCommands = false;
+        scene.debugShowFrustums = false;
+      });
     });
   },
   "WebGL",

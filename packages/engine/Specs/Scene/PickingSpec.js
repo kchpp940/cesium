@@ -239,6 +239,61 @@ describe(
           expect(scene).toPickPrimitive(rectangle);
         });
 
+        it("picks correctly when debugShowCommands is enabled", function () {
+          const rectangle = createLargeRectangle(0.0);
+
+          expect(scene).toPickPrimitive(rectangle);
+
+          scene.debugShowCommands = true;
+          scene.renderForSpecs();
+          expect(scene).toPickPrimitive(rectangle);
+
+          scene.debugShowCommands = false;
+        });
+
+        it("picks correctly when debugShowFrustums is enabled", function () {
+          const rectangle = createLargeRectangle(0.0);
+
+          expect(scene).toPickPrimitive(rectangle);
+
+          scene.debugShowFrustums = true;
+          scene.renderForSpecs();
+          expect(scene).toPickPrimitive(rectangle);
+
+          scene.debugShowFrustums = false;
+        });
+
+        it("picks correctly when both debugShowCommands and debugShowFrustums are enabled", function () {
+          createLargeRectangle(0.0);
+          const rectangle2 = createLargeRectangle(1.0);
+
+          expect(scene).toPickPrimitive(rectangle2);
+
+          scene.debugShowCommands = true;
+          scene.debugShowFrustums = true;
+          scene.renderForSpecs();
+          expect(scene).toPickPrimitive(rectangle2);
+
+          scene.debugShowCommands = false;
+          scene.debugShowFrustums = false;
+        });
+
+        it("drillPick works correctly when debugShowCommands is enabled", function () {
+          const rectangle1 = createLargeRectangle(0.0);
+          const rectangle2 = createLargeRectangle(1.0);
+
+          scene.debugShowCommands = true;
+          scene.renderForSpecs();
+
+          expect(scene).toDrillPickAndCall(function (pickedObjects) {
+            expect(pickedObjects.length).toEqual(2);
+            expect(pickedObjects[0].primitive).toEqual(rectangle2);
+            expect(pickedObjects[1].primitive).toEqual(rectangle1);
+          });
+
+          scene.debugShowCommands = false;
+        });
+
         it("picks a primitive async", async function () {
           if (webglStub) {
             return;
@@ -2658,6 +2713,93 @@ describe(
           expect(results[0][0]).toBeDefined();
           expect(results[1][0].height).toBeDefined();
         });
+      });
+
+      it("pickPosition works correctly when debugShowCommands is enabled", function () {
+        if (!scene.pickPositionSupported) {
+          return;
+        }
+
+        createLargeRectangle(0.0);
+        scene.renderForSpecs();
+
+        let expectedPosition;
+        expect(scene).toPickPositionAndCall(function (cartesian) {
+          expect(cartesian).toBeDefined();
+          expectedPosition = Cartesian3.clone(cartesian);
+        });
+
+        scene.debugShowCommands = true;
+        scene.renderForSpecs();
+
+        expect(scene).toPickPositionAndCall(function (cartesian) {
+          expect(cartesian).toBeDefined();
+          expect(cartesian).toEqualEpsilon(
+            expectedPosition,
+            CesiumMath.EPSILON5,
+          );
+        });
+
+        scene.debugShowCommands = false;
+      });
+
+      it("pickPosition works correctly when debugShowFrustums is enabled", function () {
+        if (!scene.pickPositionSupported) {
+          return;
+        }
+
+        createLargeRectangle(0.0);
+        scene.renderForSpecs();
+
+        let expectedPosition;
+        expect(scene).toPickPositionAndCall(function (cartesian) {
+          expect(cartesian).toBeDefined();
+          expectedPosition = Cartesian3.clone(cartesian);
+        });
+
+        scene.debugShowFrustums = true;
+        scene.renderForSpecs();
+
+        expect(scene).toPickPositionAndCall(function (cartesian) {
+          expect(cartesian).toBeDefined();
+          expect(cartesian).toEqualEpsilon(
+            expectedPosition,
+            CesiumMath.EPSILON5,
+          );
+        });
+
+        scene.debugShowFrustums = false;
+      });
+
+      it("pickPosition works correctly when both debug flags are enabled", function () {
+        if (!scene.pickPositionSupported) {
+          return;
+        }
+
+        createLargeRectangle(0.0);
+        createLargeRectangle(1.0);
+        scene.renderForSpecs();
+
+        let expectedPosition;
+        expect(scene).toPickPositionAndCall(function (cartesian) {
+          expect(cartesian).toBeDefined();
+          expectedPosition = Cartesian3.clone(cartesian);
+        });
+
+        scene.debugShowCommands = true;
+        scene.debugShowFrustums = true;
+        scene.renderForSpecs();
+
+        expect(scene).toPickPositionAndCall(function (cartesian) {
+          expect(cartesian).toBeDefined();
+          expect(cartesian).toEqualEpsilon(
+            expectedPosition,
+            CesiumMath.EPSILON5,
+          );
+        });
+
+        scene.debugShowCommands = false;
+        scene.debugShowFrustums = false;
       });
     }
   },

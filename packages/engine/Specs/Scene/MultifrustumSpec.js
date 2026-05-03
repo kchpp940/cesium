@@ -370,6 +370,139 @@ describe(
         expect(scene.frustumCommandsList.length).toEqual(1);
       });
     });
+
+    describe("createPotentiallyVisibleSet command routing", function () {
+      function createCommandPrimitive(pass, boundingVolume) {
+        function Primitive() {
+          this._command = undefined;
+          this._pass = pass;
+          this._boundingVolume = boundingVolume;
+        }
+
+        Primitive.prototype.update = function (frameState) {
+          if (!defined(this._command)) {
+            this._command = new DrawCommand({
+              pass: this._pass,
+              boundingVolume: this._boundingVolume,
+            });
+            this._command.execute = function () {};
+          }
+          frameState.commandList.push(this._command);
+        };
+
+        Primitive.prototype.destroy = function () {
+          return destroyObject(this);
+        };
+
+        Primitive.prototype.isDestroyed = function () {
+          return false;
+        };
+
+        return new Primitive();
+      }
+
+      function countCommandsInFrustumCommandsList(pass) {
+        let count = 0;
+        const frustumCommandsList = scene.frustumCommandsList;
+        for (let i = 0; i < frustumCommandsList.length; ++i) {
+          const frustumCommands = frustumCommandsList[i];
+          count += frustumCommands.indices[pass];
+        }
+        return count;
+      }
+
+      it("routes OPAQUE commands to frustumCommandsList", function () {
+        const primitive = createCommandPrimitive(
+          Pass.OPAQUE,
+          new BoundingSphere(new Cartesian3(0.0, 0.0, -50.0), 10.0),
+        );
+        primitives.add(primitive);
+
+        scene.renderForSpecs();
+
+        expect(scene._computeCommandList.length).toEqual(0);
+        expect(scene._overlayCommandList.length).toEqual(0);
+        expect(countCommandsInFrustumCommandsList(Pass.OPAQUE)).toBeGreaterThan(
+          0,
+        );
+      });
+
+      it("routes COMPUTE commands to _computeCommandList", function () {
+        const primitive = createCommandPrimitive(
+          Pass.COMPUTE,
+          new BoundingSphere(new Cartesian3(0.0, 0.0, -50.0), 10.0),
+        );
+        primitives.add(primitive);
+
+        scene.renderForSpecs();
+
+        expect(scene._computeCommandList.length).toBeGreaterThan(0);
+        expect(scene._overlayCommandList.length).toEqual(0);
+        expect(countCommandsInFrustumCommandsList(Pass.COMPUTE)).toEqual(0);
+      });
+
+      it("routes OVERLAY commands to _overlayCommandList", function () {
+        const primitive = createCommandPrimitive(
+          Pass.OVERLAY,
+          new BoundingSphere(new Cartesian3(0.0, 0.0, -50.0), 10.0),
+        );
+        primitives.add(primitive);
+
+        scene.renderForSpecs();
+
+        expect(scene._computeCommandList.length).toEqual(0);
+        expect(scene._overlayCommandList.length).toBeGreaterThan(0);
+        expect(countCommandsInFrustumCommandsList(Pass.OVERLAY)).toEqual(0);
+      });
+
+      it("OVERLAY commands skip frustum culling even when outside view frustum", function () {
+        const outsideFrustumBV = new BoundingSphere(
+          new Cartesian3(1e9, 1e9, 1e9),
+          1.0,
+        );
+
+        const overlayPrimitive = createCommandPrimitive(
+          Pass.OVERLAY,
+          outsideFrustumBV,
+        );
+        primitives.add(overlayPrimitive);
+
+        const opaquePrimitive = createCommandPrimitive(
+          Pass.OPAQUE,
+          outsideFrustumBV,
+        );
+        primitives.add(opaquePrimitive);
+
+        scene.renderForSpecs();
+
+        expect(scene._overlayCommandList.length).toBeGreaterThan(0);
+        expect(countCommandsInFrustumCommandsList(Pass.OPAQUE)).toEqual(0);
+      });
+
+      it("COMPUTE commands skip frustum culling even when outside view frustum", function () {
+        const outsideFrustumBV = new BoundingSphere(
+          new Cartesian3(1e9, 1e9, 1e9),
+          1.0,
+        );
+
+        const computePrimitive = createCommandPrimitive(
+          Pass.COMPUTE,
+          outsideFrustumBV,
+        );
+        primitives.add(computePrimitive);
+
+        const opaquePrimitive = createCommandPrimitive(
+          Pass.OPAQUE,
+          outsideFrustumBV,
+        );
+        primitives.add(opaquePrimitive);
+
+        scene.renderForSpecs();
+
+        expect(scene._computeCommandList.length).toBeGreaterThan(0);
+        expect(countCommandsInFrustumCommandsList(Pass.OPAQUE)).toEqual(0);
+      });
+    });
   },
   "WebGL",
 );
