@@ -76,6 +76,7 @@ import SunPostProcess from "./SunPostProcess.js";
 import TweenCollection from "./TweenCollection.js";
 import View from "./View.js";
 import DebugInspector from "./DebugInspector.js";
+import DensityHeatmap from "./DensityHeatmap.js";
 import VoxelCell from "./VoxelCell.js";
 import VoxelPrimitive from "./VoxelPrimitive.js";
 import getMetadataClassProperty from "./getMetadataClassProperty.js";
@@ -243,6 +244,7 @@ function Scene(options) {
 
   this._minimumDisableDepthTestDistance = 0.0;
   this._debugInspector = new DebugInspector();
+  this._densityHeatmap = new DensityHeatmap(this);
 
   this._msaaSamples = options.msaaSamples ?? 4;
 
@@ -499,6 +501,8 @@ function Scene(options) {
   this.debugShowFrustumPlanes = false;
   this._debugShowFrustumPlanes = false;
   this._debugFrustumPlanes = undefined;
+
+  this._debugShowDensityHeatmap = false;
 
   /**
    * When <code>true</code>, enables picking using the depth buffer.
@@ -1367,6 +1371,51 @@ Object.defineProperties(Scene.prototype, {
   debugFrustumStatistics: {
     get: function () {
       return this._view.debugFrustumStatistics;
+    },
+  },
+
+  /**
+   * This property is for debugging only; it is not for production use.
+   * <p>
+   * When <code>true</code>, displays a heatmap overlay showing the density
+   * of 3D Tiles, primitives, and entities in the current viewport.
+   * This helps identify areas that may cause rendering pressure.
+   * </p>
+   *
+   * @memberof Scene.prototype
+   *
+   * @type {boolean}
+   *
+   * @default false
+   */
+  debugShowDensityHeatmap: {
+    get: function () {
+      return this._debugShowDensityHeatmap;
+    },
+    set: function (value) {
+      if (this._debugShowDensityHeatmap !== value) {
+        this._debugShowDensityHeatmap = value;
+        this._densityHeatmap.enabled = value;
+        this._renderRequested = true;
+      }
+    },
+  },
+
+  /**
+   * Gets the density heatmap instance for the scene.
+   * This is used for debugging to analyze the spatial distribution
+   * of 3D Tiles, primitives, and entities in the viewport.
+   *
+   * @memberof Scene.prototype
+   *
+   * @type {DensityHeatmap}
+   * @readonly
+   *
+   * @private
+   */
+  densityHeatmap: {
+    get: function () {
+      return this._densityHeatmap;
     },
   },
 
@@ -4259,6 +4308,11 @@ function prePassesUpdate(scene) {
     scene.globe.update(frameState);
   }
 
+  if (scene._densityHeatmap.enabled) {
+    const currentTime = performance.now();
+    scene._densityHeatmap.update(frameState, currentTime);
+  }
+
   scene._picking.update();
   frameState.creditDisplay.update();
 }
@@ -5252,6 +5306,8 @@ Scene.prototype.destroy = function () {
   this._brdfLutGenerator =
     this._brdfLutGenerator && this._brdfLutGenerator.destroy();
   this._picking = this._picking && this._picking.destroy();
+  this._densityHeatmap =
+    this._densityHeatmap && this._densityHeatmap.destroy();
 
   this._defaultView = this._defaultView && this._defaultView.destroy();
   this._view = undefined;
