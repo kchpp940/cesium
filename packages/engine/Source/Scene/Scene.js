@@ -2266,6 +2266,7 @@ function executeCommand(command, scene, passState, debugFramebuffer) {
       command.execute(context, passState);
       return;
     }
+    return;
   }
 
   if (scene.debugShowCommands || scene.debugShowFrustums) {

@@ -2234,6 +2234,174 @@ describe(
       }).not.toThrowError(RuntimeError);
     });
 
+    it("pick returns same result with debugShowCommands enabled", async function () {
+      if (webglStub) {
+        return;
+      }
+      const rectangle = Rectangle.fromDegrees(-1.0, -1.0, 1.0, 1.0);
+      const rectanglePrimitive = createRectangle(rectangle);
+      const primitives = scene.primitives;
+      primitives.add(rectanglePrimitive);
+
+      scene.camera.setView({ destination: rectangle });
+
+      const windowPosition = new Cartesian2(0, 0);
+
+      const resultWithoutDebug = scene.pick(windowPosition);
+      expect(resultWithoutDebug).toBeDefined();
+      expect(resultWithoutDebug.primitive).toEqual(rectanglePrimitive);
+
+      scene.debugShowCommands = true;
+      scene.renderForSpecs();
+
+      const resultWithDebug = scene.pick(windowPosition);
+      expect(resultWithDebug).toBeDefined();
+      expect(resultWithDebug.primitive).toEqual(rectanglePrimitive);
+
+      scene.debugShowCommands = false;
+    });
+
+    it("pick returns same result with debugShowFrustums enabled", async function () {
+      if (webglStub) {
+        return;
+      }
+      if (!scene.context.drawBuffers) {
+        return;
+      }
+      const rectangle = Rectangle.fromDegrees(-1.0, -1.0, 1.0, 1.0);
+      const rectanglePrimitive = createRectangle(rectangle);
+      const primitives = scene.primitives;
+      primitives.add(rectanglePrimitive);
+
+      scene.camera.setView({ destination: rectangle });
+
+      const windowPosition = new Cartesian2(0, 0);
+
+      const resultWithoutDebug = scene.pick(windowPosition);
+      expect(resultWithoutDebug).toBeDefined();
+      expect(resultWithoutDebug.primitive).toEqual(rectanglePrimitive);
+
+      scene.debugShowFrustums = true;
+      scene.renderForSpecs();
+
+      const resultWithDebug = scene.pick(windowPosition);
+      expect(resultWithDebug).toBeDefined();
+      expect(resultWithDebug.primitive).toEqual(rectanglePrimitive);
+
+      scene.debugShowFrustums = false;
+    });
+
+    it("pickPosition returns same result with debugShowCommands enabled", function () {
+      if (!scene.pickPositionSupported) {
+        return;
+      }
+      if (webglStub) {
+        return;
+      }
+
+      const rectangle = Rectangle.fromDegrees(-0.0001, -0.0001, 0.0001, 0.0001);
+      scene.camera.setView({ destination: rectangle });
+
+      const canvas = scene.canvas;
+      const windowPosition = new Cartesian2(
+        canvas.clientWidth / 2,
+        canvas.clientHeight / 2,
+      );
+
+      const rectanglePrimitive = createRectangle(rectangle);
+      rectanglePrimitive.appearance.material.uniforms.color = new Color(
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+      );
+
+      const primitives = scene.primitives;
+      primitives.add(rectanglePrimitive);
+
+      scene.renderForSpecs();
+      const positionWithoutDebug = scene.pickPosition(windowPosition);
+      expect(positionWithoutDebug).toBeDefined();
+
+      scene.debugShowCommands = true;
+      scene.renderForSpecs();
+
+      const positionWithDebug = scene.pickPosition(windowPosition);
+      expect(positionWithDebug).toBeDefined();
+
+      expect(positionWithDebug.x).toEqualEpsilon(
+        positionWithoutDebug.x,
+        CesiumMath.EPSILON5,
+      );
+      expect(positionWithDebug.y).toEqualEpsilon(
+        positionWithoutDebug.y,
+        CesiumMath.EPSILON5,
+      );
+      expect(positionWithDebug.z).toEqualEpsilon(
+        positionWithoutDebug.z,
+        CesiumMath.EPSILON5,
+      );
+
+      scene.debugShowCommands = false;
+    });
+
+    it("pickPosition returns same result with debugShowFrustums enabled", function () {
+      if (!scene.pickPositionSupported) {
+        return;
+      }
+      if (webglStub) {
+        return;
+      }
+      if (!scene.context.drawBuffers) {
+        return;
+      }
+
+      const rectangle = Rectangle.fromDegrees(-0.0001, -0.0001, 0.0001, 0.0001);
+      scene.camera.setView({ destination: rectangle });
+
+      const canvas = scene.canvas;
+      const windowPosition = new Cartesian2(
+        canvas.clientWidth / 2,
+        canvas.clientHeight / 2,
+      );
+
+      const rectanglePrimitive = createRectangle(rectangle);
+      rectanglePrimitive.appearance.material.uniforms.color = new Color(
+        1.0,
+        0.0,
+        0.0,
+        1.0,
+      );
+
+      const primitives = scene.primitives;
+      primitives.add(rectanglePrimitive);
+
+      scene.renderForSpecs();
+      const positionWithoutDebug = scene.pickPosition(windowPosition);
+      expect(positionWithoutDebug).toBeDefined();
+
+      scene.debugShowFrustums = true;
+      scene.renderForSpecs();
+
+      const positionWithDebug = scene.pickPosition(windowPosition);
+      expect(positionWithDebug).toBeDefined();
+
+      expect(positionWithDebug.x).toEqualEpsilon(
+        positionWithoutDebug.x,
+        CesiumMath.EPSILON5,
+      );
+      expect(positionWithDebug.y).toEqualEpsilon(
+        positionWithoutDebug.y,
+        CesiumMath.EPSILON5,
+      );
+      expect(positionWithDebug.z).toEqualEpsilon(
+        positionWithoutDebug.z,
+        CesiumMath.EPSILON5,
+      );
+
+      scene.debugShowFrustums = false;
+    });
+
     it("throws when minimumDisableDepthTestDistance is set less than 0.0", function () {
       expect(function () {
         scene.minimumDisableDepthTestDistance = -1.0;
